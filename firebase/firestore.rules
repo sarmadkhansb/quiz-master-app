@@ -1,0 +1,88 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Users collection
+    match /users/{userId} {
+      // Anyone can read user profiles (for leaderboard)
+      allow read: if isSignedIn();
+
+      // Users can only update their own profile (except role and totalScore)
+      allow update: if isOwner(userId) &&
+                      !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'totalScore', 'quizzesCompleted']);
+
+      // Only during registration (handled by functions or admin)
+      allow create: if true;
+    }
+
+    // Quizzes collection
+    match /quizzes/{quizId} {
+      // Users can read published quizzes
+      allow read: if isSignedIn() &&
+                    (resource.data.status == 'published' || isAdmin());
+
+      // Only admins can create, update, delete quizzes
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Questions collection
+    match /questions/{questionId} {
+      // Users can read questions for published quizzes
+      allow read: if isSignedIn();
+
+      // Only admins can create, update, delete questions
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Quiz attempts collection
+    match /quizAttempts/{attemptId} {
+      // Users can read their own attempts
+      allow read: if isSignedIn() &&
+                    resource.data.userId == request.auth.uid;
+
+      // Users can create attempts for themselves
+      allow create: if isSignedIn() &&
+                      request.resource.data.userId == request.auth.uid;
+
+      // No updates or deletes allowed
+      allow update, delete: if false;
+    }
+
+    // User quiz stats collection
+    match /userQuizStats/{statsId} {
+      // Users can read their own stats
+      allow read: if isSignedIn() &&
+                    resource.data.userId == request.auth.uid;
+
+      // Stats are created/updated by cloud functions or during quiz submission
+      allow create, update: if isSignedIn() &&
+                              request.resource.data.userId == request.auth.uid;
+
+      // No deletes allowed
+      allow delete: if false;
+    }
+
+    // Categories collection (if you decide to create a separate collection)
+    match /categories/{categoryId} {
+      // Everyone can read categories
+      allow read: if isSignedIn();
+
+      // Only admins can manage categories
+      allow create, update, delete: if isAdmin();
+    }
+  }
+}

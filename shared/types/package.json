@@ -1,0 +1,13 @@
+{
+  "name": "@quiz-master/shared-types",
+  "version": "1.0.0",
+  "description": "Shared TypeScript types for Quiz Master App",
+  "main": "index.ts",
+  "types": "index.ts",
+  "private": true,
+  "keywords": [
+    "typescript",
+    "types",
+    "shared"
+  ]
+}
